@@ -146,18 +146,38 @@
   .tx-item.expanded .tx-date{grid-row:1;grid-column:1;}
   .tx-item.expanded .tx-cat{grid-row:1;grid-column:2;}
   .tx-item.expanded .tx-amt{grid-row:1;grid-column:3;}
-  .tx-item.expanded .tx-del{grid-row:1;grid-column:4;}
+  .tx-item.expanded .tx-actions{grid-row:1;grid-column:4;}
   .tx-item.expanded .tx-detail{grid-row:2;grid-column:2 / -1;}
   .tx-item.expanded .tx-detail{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;color:var(--text-dim);line-height:1.45;}
   .tx-date{font-size:11.5px;color:var(--text-faint);}
   .tx-mid{display:flex;flex-direction:column;gap:2px;min-width:0;}
-  .tx-cat{font-size:13.5px;color:var(--text);}
+  .tx-cat{font-size:13.5px;color:var(--text);;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .tx-item.expanded .tx-cat{white-space:normal;overflow-wrap:anywhere;}
+  /* HP: baris 1 = kategori/keterangan + nominal, baris 2 = tanggal + tombol */
+  @media (max-width:420px){
+    .tx-item, .tx-item.expanded{grid-template-columns:1fr auto;grid-template-areas:'mid amt' 'date act';gap:2px 10px;align-items:center;}
+    .tx-item .tx-mid, .tx-item.expanded .tx-mid{display:flex;grid-area:mid;}
+    .tx-item .tx-amt, .tx-item.expanded .tx-amt{grid-area:amt;}
+    .tx-item .tx-date, .tx-item.expanded .tx-date{grid-area:date;}
+    .tx-item .tx-actions, .tx-item.expanded .tx-actions{grid-area:act;justify-self:end;}
+  }
   .tx-detail{font-size:12px;color:var(--text-faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .tx-amt{font-family:var(--serif);font-size:14.5px;font-weight:600;white-space:nowrap;}
   .tx-amt.in{color:var(--sage);}
   .tx-amt.out{color:var(--rust);}
   .tx-del{background:none;border:none;color:var(--text-faint);font-size:16px;padding:2px 6px;border-radius:5px;line-height:1;}
   .tx-del:hover{color:var(--rust);background:var(--surface-2);}
+  .tx-actions{display:flex;align-items:center;gap:2px;}
+  .tx-edit{background:none;border:none;color:var(--text-faint);font-size:14px;padding:4px 6px;border-radius:5px;line-height:1;}
+  .tx-edit:hover{color:var(--gold);background:var(--surface-2);}
+  .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:12px;}
+  .modal-backdrop[hidden]{display:none;}
+  .modal{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;width:100%;max-width:440px;max-height:92vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.5);}
+  @media (min-width:600px){.modal-backdrop{align-items:center;}}
+  .modal-title{font-family:var(--serif);font-size:18px;font-weight:600;margin-bottom:14px;}
+  .modal-actions{display:flex;gap:8px;margin-top:6px;}
+  .modal-actions .mini-btn{flex:1;padding:13px 0;font-size:14px;}
+  .modal-actions .submit-btn{flex:2;margin-top:0;}
   .tx-empty{color:var(--text-faint);font-size:13px;padding:16px 0;text-align:center;}
 
   /* Input / Catat view */
@@ -381,6 +401,37 @@
 
 <div class="toast" id="toast"></div>
 
+<div class="modal-backdrop" id="editModal" hidden>
+  <form class="modal" id="editForm">
+    <div class="modal-title" id="editTitle">Edit transaksi</div>
+    <div class="field">
+      <label for="eDate">Tanggal</label>
+      <input type="date" id="eDate" required>
+    </div>
+    <div class="field" id="eCatWrap">
+      <label for="eCategory">Kategori</label>
+      <select id="eCategory"></select>
+    </div>
+    <div class="field" id="eSourceWrap">
+      <label for="eSource">Sumber</label>
+      <select id="eSource"></select>
+    </div>
+    <div class="field">
+      <label for="eAmount">Jumlah (Rp)</label>
+      <input type="number" id="eAmount" min="0" step="1" inputmode="numeric" required>
+      <div class="amount-hint" id="eAmountHint"></div>
+    </div>
+    <div class="field">
+      <label for="eDetail">Detail</label>
+      <input type="text" id="eDetail" placeholder="opsional">
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="mini-btn" id="editCancel">Batal</button>
+      <button type="submit" class="submit-btn" id="editSave">Simpan perubahan</button>
+    </div>
+  </form>
+</div>
+
 <script>
 const SEED_EXPENSES = [{"date": "2026-01-23", "category": "Makan", "amount": 80000.0, "detail": "", "id": "e1"}, {"date": "2026-01-23", "category": "Ngopi", "amount": 20000.0, "detail": "", "id": "e2"}, {"date": "2026-01-23", "category": "Susu/L-Men/EJ", "amount": 15000.0, "detail": "", "id": "e3"}, {"date": "2026-01-24", "category": "Makan", "amount": 47000.0, "detail": "", "id": "e4"}, {"date": "2026-01-24", "category": "Ngopi", "amount": 20000.0, "detail": "", "id": "e5"}, {"date": "2026-01-24", "category": "Laundry", "amount": 31000.0, "detail": "", "id": "e6"}, {"date": "2026-01-24", "category": "Kasih Mama", "amount": 1000000.0, "detail": "", "id": "e7"}, {"date": "2026-01-25", "category": "Makan", "amount": 69000.0, "detail": "", "id": "e8"}, {"date": "2026-01-25", "category": "Air Galon", "amount": 32000.0, "detail": "", "id": "e9"}, {"date": "2026-01-25", "category": "Cukur", "amount": 40000.0, "detail": "", "id": "e10"}, {"date": "2026-01-26", "category": "Makan", "amount": 48000.0, "detail": "", "id": "e11"}, {"date": "2026-01-26", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e12"}, {"date": "2026-01-26", "category": "PLN", "amount": 50000.0, "detail": "", "id": "e13"}, {"date": "2026-01-27", "category": "Makan", "amount": 73000.0, "detail": "", "id": "e14"}, {"date": "2026-01-28", "category": "Makan", "amount": 33000.0, "detail": "", "id": "e15"}, {"date": "2026-01-28", "category": "Ngopi", "amount": 19500.0, "detail": "", "id": "e16"}, {"date": "2026-01-28", "category": "Susu/L-Men/EJ", "amount": 73000.0, "detail": "", "id": "e17"}, {"date": "2026-01-29", "category": "Makan", "amount": 40000.0, "detail": "", "id": "e18"}, {"date": "2026-01-29", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e19"}, {"date": "2026-01-29", "category": "Saham", "amount": 1000000.0, "detail": "", "id": "e20"}, {"date": "2026-01-29", "category": "Investasi", "amount": 2000000.0, "detail": "", "id": "e21"}, {"date": "2026-01-30", "category": "Makan", "amount": 35000.0, "detail": "", "id": "e22"}, {"date": "2026-01-30", "category": "Belanja", "amount": 18000.0, "detail": "", "id": "e23"}, {"date": "2026-01-31", "category": "Makan", "amount": 43000.0, "detail": "", "id": "e24"}, {"date": "2026-01-31", "category": "Ngopi", "amount": 21000.0, "detail": "", "id": "e25"}, {"date": "2026-01-31", "category": "Belanja", "amount": 2000.0, "detail": "", "id": "e26"}, {"date": "2026-02-01", "category": "Makan", "amount": 69000.0, "detail": "", "id": "e27"}, {"date": "2026-02-01", "category": "Air Galon", "amount": 32000.0, "detail": "", "id": "e28"}, {"date": "2026-02-02", "category": "Makan", "amount": 30000.0, "detail": "", "id": "e29"}, {"date": "2026-02-02", "category": "Ngopi", "amount": 20000.0, "detail": "", "id": "e30"}, {"date": "2026-02-03", "category": "Makan", "amount": 49000.0, "detail": "", "id": "e31"}, {"date": "2026-02-03", "category": "Belanja", "amount": 22000.0, "detail": "", "id": "e32"}, {"date": "2026-02-03", "category": "Saham", "amount": 1000000.0, "detail": "", "id": "e33"}, {"date": "2026-02-04", "category": "Makan", "amount": 70000.0, "detail": "", "id": "e34"}, {"date": "2026-02-04", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e35"}, {"date": "2026-02-04", "category": "Laundry", "amount": 29000.0, "detail": "", "id": "e36"}, {"date": "2026-02-05", "category": "Makan", "amount": 67000.0, "detail": "", "id": "e37"}, {"date": "2026-02-05", "category": "Susu/L-Men/EJ", "amount": 75000.0, "detail": "", "id": "e38"}, {"date": "2026-02-06", "category": "Makan", "amount": 50000.0, "detail": "", "id": "e39"}, {"date": "2026-02-06", "category": "Ngopi", "amount": 18000.0, "detail": "", "id": "e40"}, {"date": "2026-02-06", "category": "Susu/L-Men/EJ", "amount": 4000.0, "detail": "", "id": "e41"}, {"date": "2026-02-07", "category": "Makan", "amount": 42000.0, "detail": "", "id": "e42"}, {"date": "2026-02-07", "category": "Belanja", "amount": 324000.0, "detail": "", "id": "e43"}, {"date": "2026-02-08", "category": "Makan", "amount": 175000.0, "detail": "", "id": "e44"}, {"date": "2026-02-08", "category": "Belanja", "amount": 100000.0, "detail": "", "id": "e45"}, {"date": "2026-02-09", "category": "Makan", "amount": 37000.0, "detail": "", "id": "e46"}, {"date": "2026-02-09", "category": "Ngopi", "amount": 19000.0, "detail": "", "id": "e47"}, {"date": "2026-02-09", "category": "Kos Bulanan", "amount": 1300000.0, "detail": "", "id": "e48"}, {"date": "2026-02-10", "category": "Makan", "amount": 68000.0, "detail": "", "id": "e49"}, {"date": "2026-02-10", "category": "Susu/L-Men/EJ", "amount": 30000.0, "detail": "", "id": "e50"}, {"date": "2026-02-11", "category": "Makan", "amount": 50000.0, "detail": "", "id": "e51"}, {"date": "2026-02-11", "category": "Ngopi", "amount": 13000.0, "detail": "", "id": "e52"}, {"date": "2026-02-12", "category": "Makan", "amount": 40000.0, "detail": "", "id": "e53"}, {"date": "2026-02-13", "category": "Makan", "amount": 48000.0, "detail": "", "id": "e54"}, {"date": "2026-02-13", "category": "Ngopi", "amount": 26000.0, "detail": "", "id": "e55"}, {"date": "2026-02-13", "category": "Cukur", "amount": 50000.0, "detail": "", "id": "e56"}, {"date": "2026-02-14", "category": "Makan", "amount": 42000.0, "detail": "", "id": "e57"}, {"date": "2026-02-14", "category": "Air Galon", "amount": 38000.0, "detail": "", "id": "e58"}, {"date": "2026-02-14", "category": "Laundry", "amount": 34000.0, "detail": "", "id": "e59"}, {"date": "2026-02-15", "category": "Makan", "amount": 76000.0, "detail": "", "id": "e60"}, {"date": "2026-02-15", "category": "Susu/L-Men/EJ", "amount": 32000.0, "detail": "", "id": "e61"}, {"date": "2026-02-16", "category": "Makan", "amount": 46000.0, "detail": "", "id": "e62"}, {"date": "2026-02-17", "category": "Makan", "amount": 37000.0, "detail": "", "id": "e63"}, {"date": "2026-02-17", "category": "Ngopi", "amount": 9000.0, "detail": "", "id": "e64"}, {"date": "2026-02-18", "category": "Makan", "amount": 62000.0, "detail": "", "id": "e65"}, {"date": "2026-02-18", "category": "Ngopi", "amount": 15000.0, "detail": "", "id": "e66"}, {"date": "2026-02-19", "category": "Makan", "amount": 75000.0, "detail": "", "id": "e67"}, {"date": "2026-02-19", "category": "Susu/L-Men/EJ", "amount": 93000.0, "detail": "", "id": "e68"}, {"date": "2026-02-19", "category": "Belanja", "amount": 40000.0, "detail": "", "id": "e69"}, {"date": "2026-02-19", "category": "Perlap Mandi", "amount": 25000.0, "detail": "", "id": "e70"}, {"date": "2026-02-20", "category": "Makan", "amount": 38000.0, "detail": "", "id": "e71"}, {"date": "2026-02-21", "category": "Makan", "amount": 22000.0, "detail": "", "id": "e72"}, {"date": "2026-02-22", "category": "Makan", "amount": 49000.0, "detail": "", "id": "e73"}, {"date": "2026-02-23", "category": "Makan", "amount": 38000.0, "detail": "", "id": "e74"}, {"date": "2026-02-23", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e75"}, {"date": "2026-02-24", "category": "Makan", "amount": 40000.0, "detail": "", "id": "e76"}, {"date": "2026-02-25", "category": "Makan", "amount": 25000.0, "detail": "", "id": "e77"}, {"date": "2026-02-26", "category": "Makan", "amount": 67000.0, "detail": "", "id": "e78"}, {"date": "2026-02-26", "category": "Gym", "amount": 30000.0, "detail": "", "id": "e79"}, {"date": "2026-02-27", "category": "Makan", "amount": 50000.0, "detail": "", "id": "e80"}, {"date": "2026-02-28", "category": "Makan", "amount": 66000.0, "detail": "", "id": "e81"}, {"date": "2026-02-28", "category": "Ngopi", "amount": 28000.0, "detail": "", "id": "e82"}, {"date": "2026-02-28", "category": "Air Galon", "amount": 6000.0, "detail": "", "id": "e83"}, {"date": "2026-02-28", "category": "Kasih Mama", "amount": 1000000.0, "detail": "", "id": "e84"}, {"date": "2026-03-01", "category": "Makan", "amount": 39000.0, "detail": "", "id": "e85"}, {"date": "2026-03-01", "category": "Air Galon", "amount": 32000.0, "detail": "", "id": "e86"}, {"date": "2026-03-01", "category": "PLN", "amount": 103000.0, "detail": "", "id": "e87"}, {"date": "2026-03-01", "category": "Belanja", "amount": 185000.0, "detail": "", "id": "e88"}, {"date": "2026-03-02", "category": "Makan", "amount": 31000.0, "detail": "", "id": "e89"}, {"date": "2026-03-03", "category": "Makan", "amount": 45000.0, "detail": "", "id": "e90"}, {"date": "2026-03-03", "category": "Laundry", "amount": 27000.0, "detail": "", "id": "e91"}, {"date": "2026-03-03", "category": "Saham", "amount": 2000000.0, "detail": "", "id": "e92"}, {"date": "2026-03-03", "category": "Investasi", "amount": 2000000.0, "detail": "", "id": "e93"}, {"date": "2026-03-04", "category": "Makan", "amount": 15000.0, "detail": "", "id": "e94"}, {"date": "2026-03-04", "category": "Ngopi", "amount": 23000.0, "detail": "", "id": "e95"}, {"date": "2026-03-04", "category": "Susu/L-Men/EJ", "amount": 66000.0, "detail": "", "id": "e96"}, {"date": "2026-03-05", "category": "Makan", "amount": 25000.0, "detail": "", "id": "e97"}, {"date": "2026-03-06", "category": "Makan", "amount": 61000.0, "detail": "", "id": "e98"}, {"date": "2026-03-06", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e99"}, {"date": "2026-03-06", "category": "Belanja", "amount": 195000.0, "detail": "", "id": "e100"}, {"date": "2026-03-07", "category": "Makan", "amount": 83000.0, "detail": "", "id": "e101"}, {"date": "2026-03-07", "category": "Belanja", "amount": 150000.0, "detail": "", "id": "e102"}, {"date": "2026-03-07", "category": "Kos Bulanan", "amount": 1300000.0, "detail": "", "id": "e103"}, {"date": "2026-03-07", "category": "Spotify/Netflix", "amount": 45000.0, "detail": "", "id": "e104"}, {"date": "2026-03-07", "category": "Gym", "amount": 185000.0, "detail": "", "id": "e105"}, {"date": "2026-03-08", "category": "Makan", "amount": 43000.0, "detail": "", "id": "e106"}, {"date": "2026-03-09", "category": "Makan", "amount": 40000.0, "detail": "", "id": "e107"}, {"date": "2026-03-10", "category": "Makan", "amount": 55000.0, "detail": "", "id": "e108"}, {"date": "2026-03-10", "category": "Ngopi", "amount": 21000.0, "detail": "", "id": "e109"}, {"date": "2026-03-11", "category": "Makan", "amount": 40000.0, "detail": "", "id": "e110"}, {"date": "2026-03-11", "category": "Laundry", "amount": 27000.0, "detail": "", "id": "e111"}, {"date": "2026-03-12", "category": "Makan", "amount": 21000.0, "detail": "", "id": "e112"}, {"date": "2026-03-12", "category": "Cukur", "amount": 40000.0, "detail": "", "id": "e113"}, {"date": "2026-03-13", "category": "Makan", "amount": 25000.0, "detail": "", "id": "e114"}, {"date": "2026-03-14", "category": "Makan", "amount": 10000.0, "detail": "", "id": "e115"}, {"date": "2026-03-15", "category": "Makan", "amount": 105000.0, "detail": "", "id": "e116"}, {"date": "2026-03-15", "category": "Belanja", "amount": 57000.0, "detail": "", "id": "e117"}, {"date": "2026-03-16", "category": "Makan", "amount": 26000.0, "detail": "", "id": "e118"}, {"date": "2026-03-17", "category": "Makan", "amount": 15000.0, "detail": "", "id": "e119"}, {"date": "2026-03-17", "category": "Laundry", "amount": 23000.0, "detail": "", "id": "e120"}, {"date": "2026-03-17", "category": "Perlap Mandi", "amount": 15000.0, "detail": "", "id": "e121"}, {"date": "2026-03-18", "category": "Makan", "amount": 79000.0, "detail": "", "id": "e122"}, {"date": "2026-03-19", "category": "Kuota", "amount": 50000.0, "detail": "", "id": "e123"}, {"date": "2026-03-23", "category": "Makan", "amount": 100000.0, "detail": "", "id": "e124"}, {"date": "2026-03-25", "category": "Makan", "amount": 10000.0, "detail": "", "id": "e125"}, {"date": "2026-03-25", "category": "Perlap Mandi", "amount": 15000.0, "detail": "", "id": "e126"}, {"date": "2026-03-26", "category": "Makan", "amount": 75000.0, "detail": "", "id": "e127"}, {"date": "2026-03-27", "category": "Makan", "amount": 200000.0, "detail": "", "id": "e128"}, {"date": "2026-03-27", "category": "Investasi", "amount": 800000.0, "detail": "", "id": "e129"}, {"date": "2026-03-28", "category": "Makan", "amount": 150000.0, "detail": "", "id": "e130"}, {"date": "2026-03-29", "category": "Makan", "amount": 150000.0, "detail": "", "id": "e131"}, {"date": "2026-03-29", "category": "Air Galon", "amount": 7000.0, "detail": "", "id": "e132"}, {"date": "2026-03-30", "category": "Makan", "amount": 56000.0, "detail": "", "id": "e133"}, {"date": "2026-03-31", "category": "Makan", "amount": 42000.0, "detail": "", "id": "e134"}, {"date": "2026-03-31", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e135"}, {"date": "2026-03-31", "category": "Cukur", "amount": 50000.0, "detail": "", "id": "e136"}, {"date": "2026-04-01", "category": "Makan", "amount": 30000.0, "detail": "", "id": "e137"}, {"date": "2026-04-01", "category": "Susu/L-Men/EJ", "amount": 63000.0, "detail": "", "id": "e138"}, {"date": "2026-04-01", "category": "Kasih Mama", "amount": 700000.0, "detail": "", "id": "e139"}, {"date": "2026-04-01", "category": "Spotify/Netflix", "amount": 50000.0, "detail": "", "id": "e140"}, {"date": "2026-04-02", "category": "Makan", "amount": 52000.0, "detail": "", "id": "e141"}, {"date": "2026-04-02", "category": "Ngopi", "amount": 28000.0, "detail": "", "id": "e142"}, {"date": "2026-04-02", "category": "Laundry", "amount": 31000.0, "detail": "", "id": "e143"}, {"date": "2026-04-03", "category": "Makan", "amount": 70000.0, "detail": "", "id": "e144"}, {"date": "2026-04-03", "category": "Ngopi", "amount": 10000.0, "detail": "", "id": "e145"}, {"date": "2026-04-03", "category": "Air Galon", "amount": 41000.0, "detail": "", "id": "e146"}, {"date": "2026-04-04", "category": "Makan", "amount": 74000.0, "detail": "", "id": "e147"}, {"date": "2026-04-04", "category": "Ngopi", "amount": 20000.0, "detail": "", "id": "e148"}, {"date": "2026-04-04", "category": "Susu/L-Men/EJ", "amount": 15000.0, "detail": "", "id": "e149"}, {"date": "2026-04-05", "category": "Makan", "amount": 70000.0, "detail": "", "id": "e150"}, {"date": "2026-04-06", "category": "Makan", "amount": 68000.0, "detail": "", "id": "e151"}, {"date": "2026-04-07", "category": "Makan", "amount": 45000.0, "detail": "", "id": "e152"}, {"date": "2026-04-07", "category": "Kos Bulanan", "amount": 1500000.0, "detail": "", "id": "e153"}, {"date": "2026-04-08", "category": "Makan", "amount": 37000.0, "detail": "", "id": "e154"}, {"date": "2026-04-09", "category": "Makan", "amount": 88000.0, "detail": "", "id": "e155"}, {"date": "2026-04-09", "category": "Ngopi", "amount": 28000.0, "detail": "", "id": "e156"}, {"date": "2026-04-09", "category": "Kuota", "amount": 100000.0, "detail": "", "id": "e157"}, {"date": "2026-04-10", "category": "Makan", "amount": 105000.0, "detail": "", "id": "e158"}, {"date": "2026-04-10", "category": "Ngopi", "amount": 5000.0, "detail": "", "id": "e159"}, {"date": "2026-04-11", "category": "Makan", "amount": 39000.0, "detail": "", "id": "e160"}, {"date": "2026-04-11", "category": "Ngopi", "amount": 15000.0, "detail": "", "id": "e161"}, {"date": "2026-04-12", "category": "Makan", "amount": 58000.0, "detail": "", "id": "e162"}, {"date": "2026-04-12", "category": "Ngopi", "amount": 20000.0, "detail": "", "id": "e163"}, {"date": "2026-04-13", "category": "Makan", "amount": 24000.0, "detail": "", "id": "e164"}, {"date": "2026-04-13", "category": "Laundry", "amount": 32000.0, "detail": "", "id": "e165"}, {"date": "2026-04-13", "category": "PLN", "amount": 103000.0, "detail": "", "id": "e166"}, {"date": "2026-04-14", "category": "Makan", "amount": 91000.0, "detail": "", "id": "e167"}, {"date": "2026-04-15", "category": "Makan", "amount": 27000.0, "detail": "", "id": "e168"}, {"date": "2026-04-15", "category": "Ngopi", "amount": 15000.0, "detail": "", "id": "e169"}, {"date": "2026-04-15", "category": "Perlap Mandi", "amount": 18000.0, "detail": "", "id": "e170"}, {"date": "2026-04-16", "category": "Makan", "amount": 60000.0, "detail": "", "id": "e171"}, {"date": "2026-04-16", "category": "Ngopi", "amount": 23000.0, "detail": "", "id": "e172"}, {"date": "2026-04-16", "category": "Susu/L-Men/EJ", "amount": 66000.0, "detail": "", "id": "e173"}, {"date": "2026-04-16", "category": "Belanja", "amount": 146000.0, "detail": "", "id": "e174"}, {"date": "2026-04-17", "category": "Makan", "amount": 63000.0, "detail": "", "id": "e175"}, {"date": "2026-04-17", "category": "Perlap Mandi", "amount": 36000.0, "detail": "", "id": "e176"}, {"date": "2026-04-18", "category": "Makan", "amount": 70000.0, "detail": "", "id": "e177"}, {"date": "2026-04-18", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e178"}, {"date": "2026-04-18", "category": "Air Galon", "amount": 34000.0, "detail": "", "id": "e179"}, {"date": "2026-04-18", "category": "Belanja", "amount": 28000.0, "detail": "", "id": "e180"}, {"date": "2026-04-19", "category": "Makan", "amount": 73000.0, "detail": "", "id": "e181"}, {"date": "2026-04-19", "category": "Ngopi", "amount": 20000.0, "detail": "", "id": "e182"}, {"date": "2026-04-20", "category": "Makan", "amount": 50000.0, "detail": "", "id": "e183"}, {"date": "2026-04-20", "category": "Laundry", "amount": 25000.0, "detail": "", "id": "e184"}, {"date": "2026-04-21", "category": "Makan", "amount": 58000.0, "detail": "", "id": "e185"}, {"date": "2026-04-21", "category": "Ngopi", "amount": 23000.0, "detail": "", "id": "e186"}, {"date": "2026-04-22", "category": "Makan", "amount": 66000.0, "detail": "", "id": "e187"}, {"date": "2026-04-22", "category": "Ngopi", "amount": 18000.0, "detail": "", "id": "e188"}, {"date": "2026-04-22", "category": "Cukur", "amount": 35000.0, "detail": "", "id": "e189"}, {"date": "2026-04-23", "category": "Makan", "amount": 50000.0, "detail": "", "id": "e190"}, {"date": "2026-04-23", "category": "Ngopi", "amount": 5000.0, "detail": "", "id": "e191"}, {"date": "2026-04-23", "category": "Belanja", "amount": 10000.0, "detail": "", "id": "e192"}, {"date": "2026-04-24", "category": "Makan", "amount": 132000.0, "detail": "", "id": "e193"}, {"date": "2026-04-24", "category": "Ngopi", "amount": 30000.0, "detail": "", "id": "e194"}, {"date": "2026-04-24", "category": "Spotify/Netflix", "amount": 40000.0, "detail": "", "id": "e195"}, {"date": "2026-04-25", "category": "Makan", "amount": 34000.0, "detail": "", "id": "e196"}, {"date": "2026-04-25", "category": "Belanja", "amount": 59000.0, "detail": "", "id": "e197"}, {"date": "2026-04-26", "category": "Makan", "amount": 47000.0, "detail": "", "id": "e198"}, {"date": "2026-04-26", "category": "Susu/L-Men/EJ", "amount": 20000.0, "detail": "", "id": "e199"}, {"date": "2026-04-26", "category": "Kasih Mama", "amount": 1000000.0, "detail": "", "id": "e200"}, {"date": "2026-04-27", "category": "Makan", "amount": 52000.0, "detail": "", "id": "e201"}, {"date": "2026-04-27", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e202"}, {"date": "2026-04-27", "category": "Air Galon", "amount": 7000.0, "detail": "", "id": "e203"}, {"date": "2026-04-28", "category": "Makan", "amount": 71000.0, "detail": "", "id": "e204"}, {"date": "2026-04-29", "category": "Makan", "amount": 60000.0, "detail": "", "id": "e205"}, {"date": "2026-04-29", "category": "Ngopi", "amount": 22000.0, "detail": "", "id": "e206"}, {"date": "2026-04-30", "category": "Makan", "amount": 61000.0, "detail": "", "id": "e207"}, {"date": "2026-04-30", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e208"}, {"date": "2026-04-30", "category": "Laundry", "amount": 34000.0, "detail": "", "id": "e209"}, {"date": "2026-04-30", "category": "PLN", "amount": 103000.0, "detail": "", "id": "e210"}, {"date": "2026-04-30", "category": "Susu/L-Men/EJ", "amount": 7000.0, "detail": "", "id": "e211"}, {"date": "2026-05-01", "category": "Makan", "amount": 84000.0, "detail": "", "id": "e212"}, {"date": "2026-05-02", "category": "Makan", "amount": 63000.0, "detail": "", "id": "e213"}, {"date": "2026-05-02", "category": "Laundry", "amount": 15000.0, "detail": "", "id": "e214"}, {"date": "2026-05-02", "category": "Belanja", "amount": 263000.0, "detail": "", "id": "e215"}, {"date": "2026-05-03", "category": "Makan", "amount": 115000.0, "detail": "", "id": "e216"}, {"date": "2026-05-04", "category": "Makan", "amount": 101000.0, "detail": "", "id": "e217"}, {"date": "2026-05-04", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e218"}, {"date": "2026-05-04", "category": "Belanja", "amount": 100000.0, "detail": "", "id": "e219"}, {"date": "2026-05-05", "category": "Makan", "amount": 33000.0, "detail": "", "id": "e220"}, {"date": "2026-05-05", "category": "Investasi", "amount": 360000.0, "detail": "", "id": "e221"}, {"date": "2026-05-08", "category": "Makan", "amount": 15000.0, "detail": "", "id": "e222"}, {"date": "2026-05-08", "category": "Ngopi", "amount": 17000.0, "detail": "", "id": "e223"}, {"date": "2026-05-08", "category": "Kos Bulanan", "amount": 1500000.0, "detail": "", "id": "e224"}, {"date": "2026-05-09", "category": "Makan", "amount": 10000.0, "detail": "", "id": "e225"}, {"date": "2026-05-09", "category": "Belanja", "amount": 846000.0, "detail": "", "id": "e226"}, {"date": "2026-05-09", "category": "Gym", "amount": 80000.0, "detail": "", "id": "e227"}, {"date": "2026-05-10", "category": "Makan", "amount": 21000.0, "detail": "", "id": "e228"}, {"date": "2026-05-10", "category": "Ngopi", "amount": 37500.0, "detail": "", "id": "e229"}, {"date": "2026-05-11", "category": "Makan", "amount": 53000.0, "detail": "", "id": "e230"}, {"date": "2026-05-11", "category": "Air Galon", "amount": 32000.0, "detail": "", "id": "e231"}, {"date": "2026-05-11", "category": "Susu/L-Men/EJ", "amount": 100500.0, "detail": "", "id": "e232"}, {"date": "2026-05-11", "category": "Belanja", "amount": 141000.0, "detail": "", "id": "e233"}, {"date": "2026-05-11", "category": "Perlap Mandi", "amount": 23000.0, "detail": "", "id": "e234"}, {"date": "2026-05-12", "category": "Makan", "amount": 73000.0, "detail": "", "id": "e235"}, {"date": "2026-05-12", "category": "Laundry", "amount": 60000.0, "detail": "", "id": "e236"}, {"date": "2026-05-12", "category": "Cukur", "amount": 35000.0, "detail": "", "id": "e237"}, {"date": "2026-05-13", "category": "Makan", "amount": 60000.0, "detail": "", "id": "e238"}, {"date": "2026-05-13", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e239"}, {"date": "2026-05-13", "category": "Kuota", "amount": 50000.0, "detail": "", "id": "e240"}, {"date": "2026-05-13", "category": "Susu/L-Men/EJ", "amount": 16000.0, "detail": "", "id": "e241"}, {"date": "2026-05-14", "category": "Makan", "amount": 58000.0, "detail": "", "id": "e242"}, {"date": "2026-05-14", "category": "Ngopi", "amount": 23000.0, "detail": "", "id": "e243"}, {"date": "2026-05-15", "category": "Makan", "amount": 50000.0, "detail": "", "id": "e244"}, {"date": "2026-05-15", "category": "Ngopi", "amount": 6000.0, "detail": "", "id": "e245"}, {"date": "2026-05-16", "category": "Makan", "amount": 40000.0, "detail": "", "id": "e246"}, {"date": "2026-05-16", "category": "Ngopi", "amount": 20000.0, "detail": "", "id": "e247"}, {"date": "2026-05-17", "category": "Makan", "amount": 68000.0, "detail": "", "id": "e248"}, {"date": "2026-05-17", "category": "Ngopi", "amount": 6000.0, "detail": "", "id": "e249"}, {"date": "2026-05-17", "category": "Belanja", "amount": 55000.0, "detail": "", "id": "e250"}, {"date": "2026-05-18", "category": "Makan", "amount": 48000.0, "detail": "", "id": "e251"}, {"date": "2026-05-18", "category": "Ngopi", "amount": 22000.0, "detail": "", "id": "e252"}, {"date": "2026-05-18", "category": "Susu/L-Men/EJ", "amount": 52000.0, "detail": "", "id": "e253"}, {"date": "2026-05-19", "category": "Makan", "amount": 42000.0, "detail": "", "id": "e254"}, {"date": "2026-05-19", "category": "Susu/L-Men/EJ", "amount": 21000.0, "detail": "", "id": "e255"}, {"date": "2026-05-19", "category": "Belanja", "amount": 95000.0, "detail": "", "id": "e256"}, {"date": "2026-05-20", "category": "Makan", "amount": 60000.0, "detail": "", "id": "e257"}, {"date": "2026-05-20", "category": "Ngopi", "amount": 15000.0, "detail": "", "id": "e258"}, {"date": "2026-05-20", "category": "Belanja", "amount": 1500000.0, "detail": "", "id": "e259"}, {"date": "2026-05-20", "category": "Spotify/Netflix", "amount": 5000.0, "detail": "", "id": "e260"}, {"date": "2026-05-21", "category": "Makan", "amount": 57000.0, "detail": "", "id": "e261"}, {"date": "2026-05-21", "category": "Ngopi", "amount": 22000.0, "detail": "", "id": "e262"}, {"date": "2026-05-21", "category": "Susu/L-Men/EJ", "amount": 7500.0, "detail": "", "id": "e263"}, {"date": "2026-05-22", "category": "Makan", "amount": 47000.0, "detail": "", "id": "e264"}, {"date": "2026-05-22", "category": "Ngopi", "amount": 22000.0, "detail": "", "id": "e265"}, {"date": "2026-05-22", "category": "Susu/L-Men/EJ", "amount": 3000.0, "detail": "", "id": "e266"}, {"date": "2026-05-22", "category": "Belanja", "amount": 80000.0, "detail": "", "id": "e267"}, {"date": "2026-05-22", "category": "Spotify/Netflix", "amount": 60000.0, "detail": "", "id": "e268"}, {"date": "2026-05-23", "category": "Makan", "amount": 63000.0, "detail": "", "id": "e269"}, {"date": "2026-05-23", "category": "Air Galon", "amount": 35000.0, "detail": "", "id": "e270"}, {"date": "2026-05-23", "category": "Susu/L-Men/EJ", "amount": 48000.0, "detail": "", "id": "e271"}, {"date": "2026-05-24", "category": "Makan", "amount": 53000.0, "detail": "", "id": "e272"}, {"date": "2026-05-25", "category": "Makan", "amount": 82000.0, "detail": "", "id": "e273"}, {"date": "2026-05-25", "category": "Ngopi", "amount": 40000.0, "detail": "", "id": "e274"}, {"date": "2026-05-25", "category": "PLN", "amount": 103000.0, "detail": "", "id": "e275"}, {"date": "2026-05-26", "category": "Makan", "amount": 48000.0, "detail": "", "id": "e276"}, {"date": "2026-05-27", "category": "Makan", "amount": 16000.0, "detail": "", "id": "e277"}, {"date": "2026-05-27", "category": "Ngopi", "amount": 19000.0, "detail": "", "id": "e278"}, {"date": "2026-05-27", "category": "Susu/L-Men/EJ", "amount": 14000.0, "detail": "", "id": "e279"}, {"date": "2026-05-27", "category": "Perlap Mandi", "amount": 14000.0, "detail": "", "id": "e280"}, {"date": "2026-05-28", "category": "Makan", "amount": 62000.0, "detail": "", "id": "e281"}, {"date": "2026-05-28", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e282"}, {"date": "2026-05-29", "category": "Makan", "amount": 62000.0, "detail": "", "id": "e283"}, {"date": "2026-05-29", "category": "Laundry", "amount": 27000.0, "detail": "", "id": "e284"}, {"date": "2026-05-29", "category": "Susu/L-Men/EJ", "amount": 63000.0, "detail": "", "id": "e285"}, {"date": "2026-05-30", "category": "Makan", "amount": 37000.0, "detail": "", "id": "e286"}, {"date": "2026-05-30", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e287"}, {"date": "2026-05-30", "category": "Belanja", "amount": 60000.0, "detail": "", "id": "e288"}, {"date": "2026-05-31", "category": "Belanja", "amount": 100000.0, "detail": "", "id": "e289"}, {"date": "2026-06-01", "category": "Makan", "amount": 75000.0, "detail": "", "id": "e290"}, {"date": "2026-06-01", "category": "Ngopi", "amount": 8000.0, "detail": "", "id": "e291"}, {"date": "2026-06-01", "category": "Cukur", "amount": 35000.0, "detail": "", "id": "e292"}, {"date": "2026-06-02", "category": "Makan", "amount": 50000.0, "detail": "", "id": "e293"}, {"date": "2026-06-02", "category": "Ngopi", "amount": 22000.0, "detail": "", "id": "e294"}, {"date": "2026-06-02", "category": "Laundry", "amount": 105000.0, "detail": "", "id": "e295"}, {"date": "2026-06-03", "category": "Makan", "amount": 60000.0, "detail": "", "id": "e296"}, {"date": "2026-06-03", "category": "Ngopi", "amount": 22000.0, "detail": "", "id": "e297"}, {"date": "2026-06-04", "category": "Makan", "amount": 72000.0, "detail": "", "id": "e298"}, {"date": "2026-06-04", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e299"}, {"date": "2026-06-04", "category": "Laundry", "amount": 49000.0, "detail": "", "id": "e300"}, {"date": "2026-06-05", "category": "Makan", "amount": 57000.0, "detail": "", "id": "e301"}, {"date": "2026-06-05", "category": "Ngopi", "amount": 28000.0, "detail": "", "id": "e302"}, {"date": "2026-06-05", "category": "Kasih Mama", "amount": 300000.0, "detail": "", "id": "e303"}, {"date": "2026-06-05", "category": "Gym", "amount": 30000.0, "detail": "", "id": "e304"}, {"date": "2026-06-06", "category": "Makan", "amount": 60000.0, "detail": "", "id": "e305"}, {"date": "2026-06-07", "category": "Makan", "amount": 61000.0, "detail": "", "id": "e306"}, {"date": "2026-06-07", "category": "Ngopi", "amount": 20000.0, "detail": "", "id": "e307"}, {"date": "2026-06-08", "category": "Makan", "amount": 33000.0, "detail": "", "id": "e308"}, {"date": "2026-06-08", "category": "Kos Bulanan", "amount": 1500000.0, "detail": "", "id": "e309"}, {"date": "2026-06-08", "category": "Investasi", "amount": 900000.0, "detail": "", "id": "e310"}, {"date": "2026-06-09", "category": "Makan", "amount": 45000.0, "detail": "", "id": "e311"}, {"date": "2026-06-09", "category": "Air Galon", "amount": 7000.0, "detail": "", "id": "e312"}, {"date": "2026-06-09", "category": "Susu/L-Men/EJ", "amount": 15000.0, "detail": "", "id": "e313"}, {"date": "2026-06-10", "category": "Makan", "amount": 69000.0, "detail": "", "id": "e314"}, {"date": "2026-06-10", "category": "Ngopi", "amount": 15000.0, "detail": "", "id": "e315"}, {"date": "2026-06-11", "category": "Makan", "amount": 90000.0, "detail": "", "id": "e316"}, {"date": "2026-06-11", "category": "Ngopi", "amount": 38000.0, "detail": "", "id": "e317"}, {"date": "2026-06-11", "category": "Laundry", "amount": 41000.0, "detail": "", "id": "e318"}, {"date": "2026-06-12", "category": "Makan", "amount": 67000.0, "detail": "", "id": "e319"}, {"date": "2026-06-13", "category": "Makan", "amount": 91000.0, "detail": "", "id": "e320"}, {"date": "2026-06-13", "category": "Ngopi", "amount": 3000.0, "detail": "", "id": "e321"}, {"date": "2026-06-13", "category": "Kasih Mama", "amount": 30000.0, "detail": "", "id": "e322"}, {"date": "2026-06-13", "category": "Cukur", "amount": 20000.0, "detail": "", "id": "e323"}, {"date": "2026-06-15", "category": "Makan", "amount": 43000.0, "detail": "", "id": "e324"}, {"date": "2026-06-16", "category": "Makan", "amount": 42000.0, "detail": "", "id": "e325"}, {"date": "2026-06-16", "category": "Ngopi", "amount": 27000.0, "detail": "", "id": "e326"}, {"date": "2026-06-17", "category": "Makan", "amount": 15000.0, "detail": "", "id": "e327"}, {"date": "2026-06-17", "category": "Ngopi", "amount": 26000.0, "detail": "", "id": "e328"}, {"date": "2026-06-17", "category": "Susu/L-Men/EJ", "amount": 330000.0, "detail": "", "id": "e329"}, {"date": "2026-06-17", "category": "Belanja", "amount": 80000.0, "detail": "", "id": "e330"}, {"date": "2026-06-17", "category": "Investasi", "amount": 2800000.0, "detail": "", "id": "e331"}, {"date": "2026-06-18", "category": "Ngopi", "amount": 17000.0, "detail": "", "id": "e332"}, {"date": "2026-06-19", "category": "Makan", "amount": 105000.0, "detail": "", "id": "e333"}, {"date": "2026-06-19", "category": "Belanja", "amount": 45000.0, "detail": "", "id": "e334"}, {"date": "2026-06-20", "category": "Makan", "amount": 60000.0, "detail": "", "id": "e335"}, {"date": "2026-06-21", "category": "Makan", "amount": 55000.0, "detail": "", "id": "e336"}, {"date": "2026-06-22", "category": "Makan", "amount": 38000.0, "detail": "", "id": "e337"}, {"date": "2026-06-22", "category": "Ngopi", "amount": 23000.0, "detail": "", "id": "e338"}, {"date": "2026-06-23", "category": "Makan", "amount": 58000.0, "detail": "", "id": "e339"}, {"date": "2026-06-23", "category": "Ngopi", "amount": 21000.0, "detail": "", "id": "e340"}, {"date": "2026-06-24", "category": "Makan", "amount": 62000.0, "detail": "", "id": "e341"}, {"date": "2026-06-24", "category": "Ngopi", "amount": 21000.0, "detail": "", "id": "e342"}, {"date": "2026-06-24", "category": "Air Galon", "amount": 27000.0, "detail": "", "id": "e343"}, {"date": "2026-06-24", "category": "Laundry", "amount": 29000.0, "detail": "", "id": "e344"}, {"date": "2026-06-24", "category": "PLN", "amount": 103000.0, "detail": "", "id": "e345"}, {"date": "2026-06-24", "category": "Kuota", "amount": 50000.0, "detail": "", "id": "e346"}, {"date": "2026-06-24", "category": "Susu/L-Men/EJ", "amount": 7000.0, "detail": "", "id": "e347"}, {"date": "2026-06-25", "category": "Makan", "amount": 15000.0, "detail": "", "id": "e348"}, {"date": "2026-06-25", "category": "Ngopi", "amount": 23000.0, "detail": "", "id": "e349"}, {"date": "2026-06-25", "category": "Perlap Mandi", "amount": 15000.0, "detail": "", "id": "e350"}, {"date": "2026-06-26", "category": "Makan", "amount": 40000.0, "detail": "", "id": "e351"}, {"date": "2026-06-26", "category": "Air Galon", "amount": 3500.0, "detail": "", "id": "e352"}, {"date": "2026-06-26", "category": "Belanja", "amount": 25000.0, "detail": "", "id": "e353"}, {"date": "2026-06-27", "category": "Makan", "amount": 52000.0, "detail": "", "id": "e354"}, {"date": "2026-06-27", "category": "Ngopi", "amount": 23000.0, "detail": "", "id": "e355"}, {"date": "2026-06-28", "category": "Makan", "amount": 59000.0, "detail": "", "id": "e356"}, {"date": "2026-06-28", "category": "Ngopi", "amount": 17000.0, "detail": "", "id": "e357"}, {"date": "2026-06-28", "category": "Air Galon", "amount": 7000.0, "detail": "", "id": "e358"}, {"date": "2026-06-29", "category": "Makan", "amount": 60000.0, "detail": "", "id": "e359"}, {"date": "2026-06-29", "category": "Susu/L-Men/EJ", "amount": 22000.0, "detail": "", "id": "e360"}, {"date": "2026-06-30", "category": "Makan", "amount": 84000.0, "detail": "", "id": "e361"}, {"date": "2026-06-30", "category": "Susu/L-Men/EJ", "amount": 20000.0, "detail": "", "id": "e362"}, {"date": "2026-06-30", "category": "Investasi", "amount": 130000.0, "detail": "", "id": "e363"}, {"date": "2026-07-01", "category": "Makan", "amount": 70000.0, "detail": "", "id": "e364"}, {"date": "2026-07-01", "category": "Ngopi", "amount": 22000.0, "detail": "", "id": "e365"}, {"date": "2026-07-01", "category": "Laundry", "amount": 30000.0, "detail": "", "id": "e366"}, {"date": "2026-07-02", "category": "Makan", "amount": 78000.0, "detail": "", "id": "e367"}, {"date": "2026-07-03", "category": "Makan", "amount": 55000.0, "detail": "", "id": "e368"}, {"date": "2026-07-03", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e369"}, {"date": "2026-07-04", "category": "Makan", "amount": 55000.0, "detail": "", "id": "e370"}, {"date": "2026-07-05", "category": "Makan", "amount": 52000.0, "detail": "", "id": "e371"}, {"date": "2026-07-05", "category": "Susu/L-Men/EJ", "amount": 20000.0, "detail": "", "id": "e372"}, {"date": "2026-07-05", "category": "Belanja", "amount": 25000.0, "detail": "", "id": "e373"}, {"date": "2026-07-05", "category": "Kasih Mama", "amount": 1000000.0, "detail": "", "id": "e374"}, {"date": "2026-07-05", "category": "Cukur", "amount": 35000.0, "detail": "", "id": "e375"}, {"date": "2026-07-06", "category": "Makan", "amount": 64000.0, "detail": "", "id": "e376"}, {"date": "2026-07-06", "category": "Ngopi", "amount": 18000.0, "detail": "", "id": "e377"}, {"date": "2026-07-07", "category": "Makan", "amount": 47000.0, "detail": "", "id": "e378"}, {"date": "2026-07-07", "category": "Laundry", "amount": 30000.0, "detail": "", "id": "e379"}, {"date": "2026-07-07", "category": "Kos Bulanan", "amount": 1500000.0, "detail": "", "id": "e380"}, {"date": "2026-07-08", "category": "Makan", "amount": 77000.0, "detail": "", "id": "e381"}, {"date": "2026-07-08", "category": "Susu/L-Men/EJ", "amount": 10000.0, "detail": "", "id": "e382"}, {"date": "2026-07-09", "category": "Makan", "amount": 43000.0, "detail": "", "id": "e383"}, {"date": "2026-07-09", "category": "Ngopi", "amount": 28000.0, "detail": "", "id": "e384"}, {"date": "2026-07-10", "category": "Makan", "amount": 85000.0, "detail": "", "id": "e385"}, {"date": "2026-07-11", "category": "Makan", "amount": 59000.0, "detail": "", "id": "e386"}, {"date": "2026-07-11", "category": "Air Galon", "amount": 28000.0, "detail": "", "id": "e387"}, {"date": "2026-07-11", "category": "Susu/L-Men/EJ", "amount": 15000.0, "detail": "", "id": "e388"}, {"date": "2026-07-11", "category": "Perlap Mandi", "amount": 20000.0, "detail": "", "id": "e389"}, {"date": "2026-07-12", "category": "Makan", "amount": 73000.0, "detail": "", "id": "e390"}, {"date": "2026-07-12", "category": "PLN", "amount": 103000.0, "detail": "", "id": "e391"}, {"date": "2026-07-13", "category": "Makan", "amount": 35000.0, "detail": "", "id": "e392"}, {"date": "2026-07-13", "category": "Ngopi", "amount": 38000.0, "detail": "", "id": "e393"}, {"date": "2026-07-13", "category": "Susu/L-Men/EJ", "amount": 92000.0, "detail": "", "id": "e394"}, {"date": "2026-07-14", "category": "Makan", "amount": 71000.0, "detail": "", "id": "e395"}, {"date": "2026-07-15", "category": "Makan", "amount": 66000.0, "detail": "", "id": "e396"}, {"date": "2026-07-15", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e397"}, {"date": "2026-07-15", "category": "Laundry", "amount": 42000.0, "detail": "", "id": "e398"}, {"date": "2026-07-15", "category": "Susu/L-Men/EJ", "amount": 10000.0, "detail": "", "id": "e399"}, {"date": "2026-07-16", "category": "Makan", "amount": 62000.0, "detail": "", "id": "e400"}, {"date": "2026-07-17", "category": "Makan", "amount": 56000.0, "detail": "", "id": "e401"}, {"date": "2026-07-17", "category": "Ngopi", "amount": 18000.0, "detail": "", "id": "e402"}, {"date": "2026-07-17", "category": "Air Galon", "amount": 27500.0, "detail": "", "id": "e403"}, {"date": "2026-07-17", "category": "Belanja", "amount": 150000.0, "detail": "", "id": "e404"}, {"date": "2026-07-18", "category": "Makan", "amount": 48000.0, "detail": "", "id": "e405"}, {"date": "2026-07-18", "category": "Susu/L-Men/EJ", "amount": 31000.0, "detail": "", "id": "e406"}, {"date": "2026-07-18", "category": "Belanja", "amount": 30000.0, "detail": "", "id": "e407"}, {"date": "2026-07-19", "category": "Makan", "amount": 65000.0, "detail": "", "id": "e408"}, {"date": "2026-07-19", "category": "Belanja", "amount": 2000.0, "detail": "", "id": "e409"}, {"date": "2026-07-20", "category": "Makan", "amount": 56000.0, "detail": "", "id": "e410"}, {"date": "2026-07-20", "category": "Ngopi", "amount": 16000.0, "detail": "", "id": "e411"}, {"date": "2026-07-20", "category": "Spotify/Netflix", "amount": 60000.0, "detail": "", "id": "e412"}, {"date": "2026-07-21", "category": "Makan", "amount": 58000.0, "detail": "", "id": "e413"}, {"date": "2026-07-21", "category": "Ngopi", "amount": 19000.0, "detail": "", "id": "e414"}, {"date": "2026-07-21", "category": "Susu/L-Men/EJ", "amount": 20000.0, "detail": "", "id": "e415"}, {"date": "2026-07-21", "category": "Perlap Mandi", "amount": 34000.0, "detail": "", "id": "e416"}, {"date": "2026-07-22", "category": "Makan", "amount": 65000.0, "detail": "", "id": "e417"}, {"date": "2026-07-22", "category": "Belanja", "amount": 10000.0, "detail": "", "id": "e418"}, {"date": "2026-07-23", "category": "Makan", "amount": 78000.0, "detail": "", "id": "e419"}, {"date": "2026-07-23", "category": "Air Galon", "amount": 32000.0, "detail": "", "id": "e420"}, {"date": "2026-07-23", "category": "Laundry", "amount": 32000.0, "detail": "", "id": "e421"}, {"date": "2026-07-23", "category": "Kuota", "amount": 500000.0, "detail": "", "id": "e422"}, {"date": "2026-07-24", "category": "Makan", "amount": 39000.0, "detail": "", "id": "e423"}, {"date": "2026-07-25", "category": "Makan", "amount": 61000.0, "detail": "", "id": "e424"}, {"date": "2026-07-25", "category": "Ngopi", "amount": 16000.0, "detail": "", "id": "e425"}, {"date": "2026-07-25", "category": "Belanja", "amount": 42000.0, "detail": "", "id": "e426"}, {"date": "2026-07-26", "category": "Makan", "amount": 72000.0, "detail": "", "id": "e427"}, {"date": "2026-07-26", "category": "Ngopi", "amount": 19000.0, "detail": "", "id": "e428"}, {"date": "2026-07-26", "category": "Susu/L-Men/EJ", "amount": 20000.0, "detail": "", "id": "e429"}, {"date": "2026-07-26", "category": "Perlap Mandi", "amount": 15000.0, "detail": "", "id": "e430"}, {"date": "2026-07-27", "category": "Makan", "amount": 68000.0, "detail": "", "id": "e431"}, {"date": "2026-07-27", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e432"}, {"date": "2026-07-27", "category": "Kasih Mama", "amount": 1000000.0, "detail": "", "id": "e433"}, {"date": "2026-07-27", "category": "Saham", "amount": 1500000.0, "detail": "", "id": "e434"}, {"date": "2026-07-28", "category": "Makan", "amount": 63000.0, "detail": "", "id": "e435"}, {"date": "2026-07-28", "category": "Cukur", "amount": 35000.0, "detail": "", "id": "e436"}, {"date": "2026-07-29", "category": "Makan", "amount": 75000.0, "detail": "", "id": "e437"}, {"date": "2026-07-30", "category": "Makan", "amount": 33000.0, "detail": "", "id": "e438"}, {"date": "2026-07-30", "category": "Ngopi", "amount": 20000.0, "detail": "", "id": "e439"}, {"date": "2026-07-30", "category": "Air Galon", "amount": 27500.0, "detail": "", "id": "e440"}, {"date": "2026-07-31", "category": "Makan", "amount": 77000.0, "detail": "", "id": "e441"}, {"date": "2026-08-01", "category": "Makan", "amount": 59000.0, "detail": "", "id": "e442"}, {"date": "2026-08-01", "category": "Belanja", "amount": 6500.0, "detail": "", "id": "e443"}, {"date": "2026-08-02", "category": "Makan", "amount": 75000.0, "detail": "", "id": "e444"}, {"date": "2026-08-02", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e445"}, {"date": "2026-08-02", "category": "Laundry", "amount": 50000.0, "detail": "", "id": "e446"}, {"date": "2026-08-03", "category": "Makan", "amount": 63000.0, "detail": "", "id": "e447"}, {"date": "2026-08-03", "category": "PLN", "amount": 103000.0, "detail": "", "id": "e448"}, {"date": "2026-08-04", "category": "Makan", "amount": 55000.0, "detail": "", "id": "e449"}, {"date": "2026-08-04", "category": "Ngopi", "amount": 23000.0, "detail": "", "id": "e450"}, {"date": "2026-08-04", "category": "Susu/L-Men/EJ", "amount": 32000.0, "detail": "", "id": "e451"}, {"date": "2026-08-05", "category": "Makan", "amount": 47000.0, "detail": "", "id": "e452"}, {"date": "2026-08-05", "category": "Ngopi", "amount": 15000.0, "detail": "", "id": "e453"}, {"date": "2026-08-05", "category": "Air Galon", "amount": 32000.0, "detail": "", "id": "e454"}, {"date": "2026-08-06", "category": "Makan", "amount": 42000.0, "detail": "", "id": "e455"}, {"date": "2026-08-06", "category": "Ngopi", "amount": 30000.0, "detail": "", "id": "e456"}, {"date": "2026-08-07", "category": "Makan", "amount": 48000.0, "detail": "", "id": "e457"}, {"date": "2026-08-07", "category": "Ngopi", "amount": 16000.0, "detail": "", "id": "e458"}, {"date": "2026-08-07", "category": "Susu/L-Men/EJ", "amount": 18000.0, "detail": "", "id": "e459"}, {"date": "2026-08-07", "category": "Kos Bulanan", "amount": 1500000.0, "detail": "", "id": "e460"}, {"date": "2026-08-08", "category": "Makan", "amount": 39000.0, "detail": "", "id": "e461"}, {"date": "2026-08-08", "category": "Susu/L-Men/EJ", "amount": 23000.0, "detail": "", "id": "e462"}, {"date": "2026-08-09", "category": "Makan", "amount": 15000.0, "detail": "", "id": "e463"}, {"date": "2026-08-09", "category": "Belanja", "amount": 35000.0, "detail": "", "id": "e464"}, {"date": "2026-08-10", "category": "Makan", "amount": 35000.0, "detail": "", "id": "e465"}, {"date": "2026-08-11", "category": "Makan", "amount": 58000.0, "detail": "", "id": "e466"}, {"date": "2026-08-11", "category": "Laundry", "amount": 32000.0, "detail": "", "id": "e467"}, {"date": "2026-08-11", "category": "Susu/L-Men/EJ", "amount": 22000.0, "detail": "", "id": "e468"}, {"date": "2026-08-12", "category": "Makan", "amount": 70000.0, "detail": "", "id": "e469"}, {"date": "2026-08-12", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e470"}, {"date": "2026-08-12", "category": "Air Galon", "amount": 28000.0, "detail": "", "id": "e471"}, {"date": "2026-08-13", "category": "Makan", "amount": 35000.0, "detail": "", "id": "e472"}, {"date": "2026-08-14", "category": "Makan", "amount": 59000.0, "detail": "", "id": "e473"}, {"date": "2026-08-14", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e474"}, {"date": "2026-08-14", "category": "Cukur", "amount": 35000.0, "detail": "", "id": "e475"}, {"date": "2026-08-15", "category": "Makan", "amount": 51000.0, "detail": "", "id": "e476"}, {"date": "2026-08-15", "category": "Belanja", "amount": 50000.0, "detail": "", "id": "e477"}, {"date": "2026-08-16", "category": "Makan", "amount": 70000.0, "detail": "", "id": "e478"}, {"date": "2026-08-16", "category": "Susu/L-Men/EJ", "amount": 20000.0, "detail": "", "id": "e479"}, {"date": "2026-08-16", "category": "Belanja", "amount": 190000.0, "detail": "", "id": "e480"}, {"date": "2026-08-17", "category": "Makan", "amount": 154000.0, "detail": "", "id": "e481"}, {"date": "2026-08-17", "category": "Ngopi", "amount": 37000.0, "detail": "", "id": "e482"}, {"date": "2026-08-17", "category": "Belanja", "amount": 100000.0, "detail": "", "id": "e483"}, {"date": "2026-08-18", "category": "Makan", "amount": 74000.0, "detail": "", "id": "e484"}, {"date": "2026-08-18", "category": "Susu/L-Men/EJ", "amount": 18000.0, "detail": "", "id": "e485"}, {"date": "2026-08-19", "category": "Makan", "amount": 67000.0, "detail": "", "id": "e486"}, {"date": "2026-08-19", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e487"}, {"date": "2026-08-20", "category": "Makan", "amount": 46000.0, "detail": "", "id": "e488"}, {"date": "2026-08-20", "category": "Spotify/Netflix", "amount": 45000.0, "detail": "", "id": "e489"}, {"date": "2026-08-21", "category": "Makan", "amount": 69000.0, "detail": "", "id": "e490"}, {"date": "2026-08-21", "category": "Laundry", "amount": 43000.0, "detail": "", "id": "e491"}, {"date": "2026-08-22", "category": "Investasi", "amount": 1834000.0, "detail": "", "id": "e492"}, {"date": "2026-08-25", "category": "Makan", "amount": 25000.0, "detail": "", "id": "e493"}, {"date": "2026-08-25", "category": "Air Galon", "amount": 32000.0, "detail": "", "id": "e494"}, {"date": "2026-08-26", "category": "Makan", "amount": 58000.0, "detail": "", "id": "e495"}, {"date": "2026-08-26", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e496"}, {"date": "2026-08-27", "category": "Makan", "amount": 23000.0, "detail": "", "id": "e497"}, {"date": "2026-08-27", "category": "Ngopi", "amount": 20000.0, "detail": "", "id": "e498"}, {"date": "2026-08-27", "category": "Susu/L-Men/EJ", "amount": 17000.0, "detail": "", "id": "e499"}, {"date": "2026-08-28", "category": "Makan", "amount": 95000.0, "detail": "", "id": "e500"}, {"date": "2026-08-28", "category": "Susu/L-Men/EJ", "amount": 43500.0, "detail": "", "id": "e501"}, {"date": "2026-08-29", "category": "Makan", "amount": 59000.0, "detail": "", "id": "e502"}, {"date": "2026-08-29", "category": "Air Galon", "amount": 8700.0, "detail": "", "id": "e503"}, {"date": "2026-08-29", "category": "Laundry", "amount": 65000.0, "detail": "", "id": "e504"}, {"date": "2026-08-29", "category": "Kasih Mama", "amount": 1000000.0, "detail": "", "id": "e505"}, {"date": "2026-08-30", "category": "Makan", "amount": 69000.0, "detail": "", "id": "e506"}, {"date": "2026-08-30", "category": "Ngopi", "amount": 21000.0, "detail": "", "id": "e507"}, {"date": "2026-08-30", "category": "Laundry", "amount": 45000.0, "detail": "", "id": "e508"}, {"date": "2026-08-30", "category": "Susu/L-Men/EJ", "amount": 6000.0, "detail": "", "id": "e509"}, {"date": "2026-08-30", "category": "Perlap Mandi", "amount": 50000.0, "detail": "", "id": "e510"}, {"date": "2026-08-31", "category": "Makan", "amount": 143000.0, "detail": "", "id": "e511"}, {"date": "2026-08-31", "category": "Ngopi", "amount": 30000.0, "detail": "", "id": "e512"}, {"date": "2026-08-31", "category": "Belanja", "amount": 359000.0, "detail": "", "id": "e513"}, {"date": "2026-09-01", "category": "Makan", "amount": 35000.0, "detail": "", "id": "e514"}, {"date": "2026-09-01", "category": "Belanja", "amount": 61000.0, "detail": "", "id": "e515"}, {"date": "2026-09-01", "category": "Investasi", "amount": 61000.0, "detail": "", "id": "e516"}, {"date": "2026-09-02", "category": "Makan", "amount": 71000.0, "detail": "", "id": "e517"}, {"date": "2026-09-03", "category": "Makan", "amount": 66000.0, "detail": "", "id": "e518"}, {"date": "2026-09-03", "category": "Ngopi", "amount": 21000.0, "detail": "", "id": "e519"}, {"date": "2026-09-03", "category": "Air Galon", "amount": 34000.0, "detail": "", "id": "e520"}, {"date": "2026-09-03", "category": "Susu/L-Men/EJ", "amount": 50000.0, "detail": "", "id": "e521"}, {"date": "2026-09-04", "category": "Makan", "amount": 103000.0, "detail": "", "id": "e522"}, {"date": "2026-09-04", "category": "Ngopi", "amount": 25000.0, "detail": "", "id": "e523"}, {"date": "2026-09-04", "category": "Perlap Mandi", "amount": 34000.0, "detail": "", "id": "e524"}, {"date": "2026-09-05", "category": "Makan", "amount": 79000.0, "detail": "", "id": "e525"}, {"date": "2026-09-05", "category": "Cukur", "amount": 35000.0, "detail": "", "id": "e526"}, {"date": "2026-09-06", "category": "Makan", "amount": 61000.0, "detail": "", "id": "e527"}, {"date": "2026-09-06", "category": "Ngopi", "amount": 22000.0, "detail": "", "id": "e528"}, {"date": "2026-09-06", "category": "Laundry", "amount": 33000.0, "detail": "", "id": "e529"}, {"date": "2026-09-07", "category": "Kos Bulanan", "amount": 1500000.0, "detail": "", "id": "e530"}, {"date": "2026-09-09", "category": "Susu/L-Men/EJ", "amount": 125000.0, "detail": "", "id": "e531"}];
 const SEED_INCOME = [{"date": "2026-01-25", "source": "Gaji 1", "amount": 18232800.0, "detail": "", "id": "i1"}, {"date": "2026-01-25", "source": "Gaji 2", "amount": 3560000.0, "detail": "", "id": "i2"}, {"date": "2026-02-25", "source": "Gaji 1", "amount": 11330400.0, "detail": "", "id": "i3"}, {"date": "2026-02-25", "source": "Gaji 2", "amount": 3620000.0, "detail": "", "id": "i4"}, {"date": "2026-03-25", "source": "Gaji 1", "amount": 10149000.0, "detail": "", "id": "i5"}, {"date": "2026-03-25", "source": "Gaji 2", "amount": 13560000.0, "detail": "", "id": "i6"}, {"date": "2026-04-25", "source": "Gaji 1", "amount": 17351200.0, "detail": "", "id": "i7"}, {"date": "2026-04-25", "source": "Gaji 2", "amount": 3380000.0, "detail": "", "id": "i8"}, {"date": "2026-05-25", "source": "Gaji 1", "amount": 11325900.0, "detail": "", "id": "i9"}, {"date": "2026-05-25", "source": "Gaji 2", "amount": 3620000.0, "detail": "", "id": "i10"}, {"date": "2026-06-25", "source": "Gaji 1", "amount": 11325900.0, "detail": "", "id": "i11"}, {"date": "2026-06-25", "source": "Gaji 2", "amount": 3560000.0, "detail": "", "id": "i12"}, {"date": "2026-07-25", "source": "Gaji 1", "amount": 11325900.0, "detail": "", "id": "i13"}, {"date": "2026-07-25", "source": "Gaji 2", "amount": 3440000.0, "detail": "", "id": "i14"}, {"date": "2026-08-25", "source": "Gaji 1", "amount": 11325900.0, "detail": "", "id": "i15"}, {"date": "2026-08-25", "source": "Gaji 2", "amount": 3680000.0, "detail": "", "id": "i16"}];
@@ -485,6 +536,79 @@ function transactionsToState(transactions){
   return { expenses, income };
 }
 
+// ---------- Perubahan tertunda (hapus / edit) ----------
+// Hapus & edit disimpan di sini sampai spreadsheet benar-benar mencerminkannya.
+// Tanpa ini, sinkron ulang dari spreadsheet bisa "mengembalikan" transaksi yang
+// baru dihapus/diedit sehingga angka dashboard tidak berubah.
+const PENDING_KEY = 'bukukas-pending-ops';
+const PENDING_MAX_AGE = 3 * 24 * 3600 * 1000;
+let pendingOps = (function(){
+  try{ return JSON.parse(localStorage.getItem(PENDING_KEY) || '[]'); }catch(e){ return []; }
+})();
+let lastSyncText = '';
+function updateSyncPendingLabel(){
+  if(!lastSyncText) return;
+  setSyncStatus('ok', lastSyncText + (pendingOps.length ? ' · ' + pendingOps.length + ' perubahan belum masuk spreadsheet' : ''));
+}
+function savePendingOps(){
+  try{ localStorage.setItem(PENDING_KEY, JSON.stringify(pendingOps)); }catch(e){}
+  updateSyncPendingLabel();
+}
+function addPendingOp(op){
+  pendingOps = pendingOps.filter(o => o.id !== op.id);
+  op.at = Date.now();
+  pendingOps.push(op);
+  savePendingOps();
+}
+function rowFromRecord(kind, id, r){
+  return kind === 'out'
+    ? { id, date: r.date, category: r.label, amount: Number(r.amount)||0, detail: r.detail||'' }
+    : { id, date: r.date, source: r.label, amount: Number(r.amount)||0, detail: r.detail||'' };
+}
+function stateFromRemote(transactions){
+  const s = transactionsToState(transactions);
+  const now = Date.now();
+  pendingOps = pendingOps.filter(op=>{
+    if(now - op.at > PENDING_MAX_AGE) return false;
+    const list = op.kind === 'out' ? s.expenses : s.income;
+    const idx = list.findIndex(t => String(t.id) === String(op.id));
+    if(idx < 0) return false; // sudah tidak ada di spreadsheet -> selesai
+    if(op.type === 'delete'){ list.splice(idx, 1); return true; }
+    const cur = list[idx], r = op.record;
+    const curLabel = op.kind === 'out' ? cur.category : cur.source;
+    const same = cur.date === r.date && Number(cur.amount) === Number(r.amount) &&
+                 (cur.detail||'') === (r.detail||'') && curLabel === r.label;
+    if(same) return false; // spreadsheet sudah ter-update -> selesai
+    list[idx] = rowFromRecord(op.kind, op.id, r);
+    return true;
+  });
+  savePendingOps();
+  return s;
+}
+// kirim ulang perubahan yang belum tercermin di spreadsheet (maks. sekali per menit)
+async function flushPendingOps(){
+  if(!sheetsConfig.url) return;
+  const now = Date.now();
+  for(const op of pendingOps){
+    if(op.sentAt && now - op.sentAt < 60000) continue;
+    op.sentAt = now;
+    if(op.type === 'delete') await sendDeleteToSheet(op.id);
+    else await sendUpdateToSheet(Object.assign({ id: op.id, kind: op.kind }, op.record));
+  }
+  savePendingOps();
+}
+function refreshFromSheetSoon(){
+  setTimeout(async ()=>{
+    const remote = await fetchFromSheet();
+    if(remote.ok){
+      state = stateFromRemote(remote.transactions);
+      await cacheLocally();
+      renderAll();
+      if(pendingOps.length) flushPendingOps();
+    }
+  }, 1200);
+}
+
 async function fetchFromSheet(){
   const url = sheetsConfig.url;
   if(!url){ setSyncStatus('off', 'Belum terhubung'); return { ok:false, reason:'no-url' }; }
@@ -494,7 +618,8 @@ async function fetchFromSheet(){
     const json = await res.json();
     if(!json.ok) throw new Error(json.error || 'unknown');
     const d = new Date();
-    setSyncStatus('ok', 'Tersambung · ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()));
+    lastSyncText = 'Tersambung · ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    updateSyncPendingLabel();
     return { ok:true, transactions: json.transactions || [] };
   }catch(err){
     console.error('gagal ambil data dari spreadsheet', err);
@@ -525,8 +650,9 @@ async function loadData(){
   if(sheetsConfig.url){
     const remote = await fetchFromSheet();
     if(remote.ok){
-      state = transactionsToState(remote.transactions);
+      state = stateFromRemote(remote.transactions);
       await cacheLocally();
+      if(pendingOps.length) flushPendingOps();
       return;
     }
     if(!storageWarningShown){
@@ -558,7 +684,7 @@ async function manualRefresh(){
   showToast('Memuat data terbaru dari spreadsheet…');
   const remote = await fetchFromSheet();
   if(remote.ok){
-    state = transactionsToState(remote.transactions);
+    state = stateFromRemote(remote.transactions);
     await cacheLocally();
     renderAll();
     showToast('Data diperbarui dari spreadsheet');
@@ -571,11 +697,13 @@ function startAutoRefresh(){
   if(startAutoRefresh._interval) clearInterval(startAutoRefresh._interval);
   if(!sheetsConfig.url) return;
   startAutoRefresh._interval = setInterval(async ()=>{
+    if(editing) return; // jangan ganggu saat sedang mengedit
     const remote = await fetchFromSheet();
     if(remote.ok){
-      state = transactionsToState(remote.transactions);
+      state = stateFromRemote(remote.transactions);
       await cacheLocally();
       renderAll();
+      if(pendingOps.length) flushPendingOps();
     }
   }, 45000);
 }
@@ -921,14 +1049,6 @@ function renderCalendarDetail(){
     html += '<div class="tx-list">' + all.map(t=>renderTxItem(t)).join('') + '</div>';
   }
   box.innerHTML = html;
-
-  box.querySelectorAll('[data-del]').forEach(btn=>{
-    btn.addEventListener('click', (e)=>{
-      const id = e.currentTarget.getAttribute('data-del');
-      const kind = e.currentTarget.getAttribute('data-kind');
-      deleteTransaction(id, kind);
-    });
-  });
 }
 
 function shiftCalendarMonth(delta){
@@ -940,10 +1060,14 @@ function shiftCalendarMonth(delta){
 
 // ---- Recent list ----
 // Ketuk satu baris transaksi untuk buka/tutup keterangan lengkapnya.
+// Tombol ✎ (edit) dan × (hapus) di semua daftar transaksi.
 document.addEventListener('click', (e)=>{
-  if(e.target.closest('[data-del]')) return;
+  const del = e.target.closest('[data-del]');
+  if(del){ deleteTransaction(del.getAttribute('data-del'), del.getAttribute('data-kind')); return; }
+  const edit = e.target.closest('[data-edit]');
+  if(edit){ openEditModal(edit.getAttribute('data-edit'), edit.getAttribute('data-kind')); return; }
   const item = e.target.closest('.tx-item');
-  if(item) item.classList.toggle('expanded');
+  if(item && item.closest('.tx-list')) item.classList.toggle('expanded');
 });
 
 function renderRecentList(){
@@ -958,13 +1082,6 @@ function renderRecentList(){
     return;
   }
   list.innerHTML = top.map(t => renderTxItem(t)).join('');
-  list.querySelectorAll('[data-del]').forEach(btn=>{
-    btn.addEventListener('click', (e)=>{
-      const id = e.currentTarget.getAttribute('data-del');
-      const kind = e.currentTarget.getAttribute('data-kind');
-      deleteTransaction(id, kind);
-    });
-  });
 }
 
 function renderTxItem(t){
@@ -976,7 +1093,10 @@ function renderTxItem(t){
     '<span class="tx-date">'+dateShort+'</span>' +
     '<span class="tx-mid"><span class="tx-cat">'+escapeHtml(label)+'</span><span class="tx-detail">'+escapeHtml(detail)+'</span></span>' +
     '<span class="tx-amt '+(t.kind)+'">' + (t.kind==='in'?'+':'−') + ' ' + formatRupiah(t.amount) + '</span>' +
-    '<button class="tx-del" data-del="'+t.id+'" data-kind="'+t.kind+'" title="Hapus">×</button>' +
+    '<span class="tx-actions">' +
+      '<button class="tx-edit" data-edit="'+escapeHtml(t.id)+'" data-kind="'+t.kind+'" title="Edit" aria-label="Edit">✎</button>' +
+      '<button class="tx-del" data-del="'+escapeHtml(t.id)+'" data-kind="'+t.kind+'" title="Hapus" aria-label="Hapus">×</button>' +
+    '</span>' +
     '</div>';
 }
 
@@ -988,6 +1108,7 @@ function renderAll(){
   renderTrendChart();
   renderCalendar();
   renderRecentList();
+  renderJustAdded();
 }
 
 // ---------- Tabs ----------
@@ -1091,14 +1212,14 @@ async function sendToSheet(record){
   }
 }
 
-async function sendDeleteToSheet(id){
+async function postActionToSheet(body){
   const url = sheetsConfig.url;
   if(!url) return { sent:false, reason:'no-url' };
   try{
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action:'delete', id })
+      body: JSON.stringify(body)
     });
     if(!res.ok) throw new Error('HTTP ' + res.status);
     const json = await res.json();
@@ -1109,13 +1230,25 @@ async function sendDeleteToSheet(id){
       await fetch(url, {
         method:'POST', mode:'no-cors',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action:'delete', id })
+        body: JSON.stringify(body)
       });
       return { sent:true, confirmed:false };
     }catch(err2){
       return { sent:false, reason:'network-error' };
     }
   }
+}
+
+async function sendUpdateToSheet(r){
+  return postActionToSheet({
+    action: 'update', id: r.id, date: r.date,
+    type: r.kind === 'out' ? 'out' : 'in',
+    label: r.label, amount: r.amount, detail: r.detail || ''
+  });
+}
+
+async function sendDeleteToSheet(id){
+  return postActionToSheet({ action:'delete', id });
 }
 
 async function importHistoryToSheet(){
@@ -1159,7 +1292,7 @@ async function importHistoryToSheet(){
 
   const remote = await fetchFromSheet();
   if(remote.ok){
-    state = transactionsToState(remote.transactions);
+    state = stateFromRemote(remote.transactions);
     await cacheLocally();
     renderAll();
   }
@@ -1290,46 +1423,123 @@ async function onSubmitForm(e){
   setTimeout(async ()=>{
     const remote = await fetchFromSheet();
     if(remote.ok){
-      state = transactionsToState(remote.transactions);
+      state = stateFromRemote(remote.transactions);
       await cacheLocally();
       renderAll();
     }
   }, 800);
 }
 
-async function deleteTransaction(id, kind){
-  if(kind === 'out'){ state.expenses = state.expenses.filter(t=>t.id!==id); }
-  else { state.income = state.income.filter(t=>t.id!==id); }
-  await cacheLocally();
-  renderAll();
-  showToast('Transaksi dihapus');
-
-  if(sheetsConfig.url){
-    await sendDeleteToSheet(id);
-    setTimeout(async ()=>{
-      const remote = await fetchFromSheet();
-      if(remote.ok){
-        state = transactionsToState(remote.transactions);
-        await cacheLocally();
-        renderAll();
-      }
-    }, 800);
-  }
+function findTx(id, kind){
+  const list = kind === 'out' ? state.expenses : state.income;
+  return list.find(t => String(t.id) === String(id));
 }
 
-function prependJustAdded(record){
-  const list = document.getElementById('justAddedList');
-  if(list.querySelector('.tx-empty')) list.innerHTML = '';
-  const div = document.createElement('div');
-  div.innerHTML = renderTxItem(record);
-  const node = div.firstElementChild;
-  list.insertBefore(node, list.firstChild);
-  node.querySelector('[data-del]').addEventListener('click', (e)=>{
-    const id = e.currentTarget.getAttribute('data-del');
-    const kind = e.currentTarget.getAttribute('data-kind');
-    node.remove();
-    deleteTransaction(id, kind);
+async function deleteTransaction(id, kind){
+  const t = findTx(id, kind);
+  if(!t) return;
+  const label = kind === 'out' ? t.category : t.source;
+  if(!confirm('Hapus transaksi ini?\n\n' + label + ' · ' + formatRupiah(t.amount) + ' · ' + t.date)) return;
+
+  if(kind === 'out'){ state.expenses = state.expenses.filter(x=>String(x.id)!==String(id)); }
+  else { state.income = state.income.filter(x=>String(x.id)!==String(id)); }
+  addPendingOp({ type:'delete', id, kind });
+  await cacheLocally();
+  renderAll();
+
+  if(!sheetsConfig.url){ showToast('Transaksi dihapus'); return; }
+  const r = await sendDeleteToSheet(id);
+  const op = pendingOps.find(o => o.id === id); if(op){ op.sentAt = Date.now(); savePendingOps(); }
+  showToast(r.sent ? 'Transaksi dihapus' : 'Dihapus di dashboard — gagal hapus di spreadsheet, dicoba lagi nanti');
+  refreshFromSheetSoon();
+}
+
+// ---- Edit ----
+let editing = null;
+
+function fillSelect(sel, options, current){
+  sel.innerHTML = '';
+  const opts = options.slice();
+  if(current && !opts.includes(current)) opts.unshift(current);
+  opts.forEach(v=>{ const o = document.createElement('option'); o.value = v; o.textContent = v; sel.appendChild(o); });
+  sel.value = current || opts[0];
+}
+
+function openEditModal(id, kind){
+  const t = findTx(id, kind);
+  if(!t){ showToast('Transaksi tidak ditemukan — mungkin sudah dihapus'); return; }
+  editing = { id: t.id, kind };
+  document.getElementById('editTitle').textContent = kind === 'out' ? 'Edit pengeluaran' : 'Edit pemasukan';
+  document.getElementById('eDate').value = t.date;
+  document.getElementById('eCatWrap').style.display = kind === 'out' ? 'block' : 'none';
+  document.getElementById('eSourceWrap').style.display = kind === 'in' ? 'block' : 'none';
+  if(kind === 'out') fillSelect(document.getElementById('eCategory'), EXPENSE_CATEGORIES, t.category);
+  else fillSelect(document.getElementById('eSource'), INCOME_SOURCES, t.source);
+  document.getElementById('eAmount').value = t.amount;
+  document.getElementById('eAmountHint').textContent = formatRupiah(t.amount);
+  document.getElementById('eDetail').value = t.detail || '';
+  const save = document.getElementById('editSave');
+  save.className = 'submit-btn ' + (kind === 'in' ? 'mode-in' : 'mode-out');
+  document.getElementById('editModal').hidden = false;
+}
+
+function closeEditModal(){
+  document.getElementById('editModal').hidden = true;
+  editing = null;
+}
+
+async function onSubmitEdit(e){
+  e.preventDefault();
+  if(!editing) return;
+  const { id, kind } = editing;
+  const date = document.getElementById('eDate').value;
+  const amount = Number(document.getElementById('eAmount').value);
+  const detail = document.getElementById('eDetail').value.trim();
+  const label = kind === 'out' ? document.getElementById('eCategory').value : document.getElementById('eSource').value;
+  if(!date || !amount || amount <= 0){ showToast('Isi tanggal dan jumlah dengan benar'); return; }
+
+  const t = findTx(id, kind);
+  if(!t){ closeEditModal(); showToast('Transaksi tidak ditemukan — mungkin sudah dihapus'); return; }
+  t.date = date; t.amount = amount; t.detail = detail;
+  if(kind === 'out') t.category = label; else t.source = label;
+  const record = { date, label, amount, detail };
+  addPendingOp({ type:'update', id, kind, record });
+  closeEditModal();
+  await cacheLocally();
+  renderAll();
+
+  if(!sheetsConfig.url){ showToast('Perubahan disimpan'); return; }
+  const r = await sendUpdateToSheet(Object.assign({ id, kind }, record));
+  const op = pendingOps.find(o => o.id === id); if(op){ op.sentAt = Date.now(); savePendingOps(); }
+  showToast(r.sent ? 'Perubahan disimpan' : 'Disimpan di dashboard — gagal kirim ke spreadsheet, dicoba lagi nanti');
+  refreshFromSheetSoon();
+}
+
+function setupEditModal(){
+  document.getElementById('editForm').addEventListener('submit', onSubmitEdit);
+  document.getElementById('editCancel').addEventListener('click', closeEditModal);
+  document.getElementById('editModal').addEventListener('click', (e)=>{
+    if(e.target.id === 'editModal') closeEditModal();
   });
+  document.getElementById('eAmount').addEventListener('input', (e)=>{
+    const v = Number(e.target.value);
+    document.getElementById('eAmountHint').textContent = v > 0 ? formatRupiah(v) : '';
+  });
+  document.addEventListener('keydown', (e)=>{ if(e.key === 'Escape' && editing) closeEditModal(); });
+}
+
+// ---- "Baru dicatat": selalu digambar ulang dari data terkini ----
+let justAddedIds = [];
+function prependJustAdded(record){
+  justAddedIds.unshift({ id: record.id, kind: record.kind });
+}
+function renderJustAdded(){
+  const list = document.getElementById('justAddedList');
+  if(!list) return;
+  const items = justAddedIds
+    .map(x => { const t = findTx(x.id, x.kind); return t ? Object.assign({}, t, { kind: x.kind }) : null; })
+    .filter(Boolean);
+  list.innerHTML = items.map(t => renderTxItem(t)).join('');
 }
 
 // ---------- Init ----------
@@ -1338,6 +1548,7 @@ function prependJustAdded(record){
   setupTabs();
   setupForm();
   setupSheetSettings();
+  setupEditModal();
   setMode('in');
   await loadSheetsConfig();
   await loadData();
