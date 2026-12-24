@@ -546,6 +546,7 @@ let pendingOps = (function(){
   try{ return JSON.parse(localStorage.getItem(PENDING_KEY) || '[]'); }catch(e){ return []; }
 })();
 let lastSyncText = '';
+let serverVersion = 0; // versi Apps Script yang aktif (v4+ mendukung edit)
 function updateSyncPendingLabel(){
   if(!lastSyncText) return;
   setSyncStatus('ok', lastSyncText + (pendingOps.length ? ' · ' + pendingOps.length + ' perubahan belum masuk spreadsheet' : ''));
@@ -593,7 +594,7 @@ async function flushPendingOps(){
     if(op.sentAt && now - op.sentAt < 60000) continue;
     op.sentAt = now;
     if(op.type === 'delete') await sendDeleteToSheet(op.id);
-    else await sendUpdateToSheet(Object.assign({ id: op.id, kind: op.kind }, op.record));
+    else if(serverVersion >= 4) await sendUpdateToSheet(Object.assign({ id: op.id, kind: op.kind }, op.record));
   }
   savePendingOps();
 }
@@ -617,6 +618,7 @@ async function fetchFromSheet(){
     if(!res.ok) throw new Error('HTTP '+res.status);
     const json = await res.json();
     if(!json.ok) throw new Error(json.error || 'unknown');
+    serverVersion = Number(json.version) || 0;
     const d = new Date();
     lastSyncText = 'Tersambung · ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
     updateSyncPendingLabel();
@@ -1466,6 +1468,10 @@ function fillSelect(sel, options, current){
 }
 
 function openEditModal(id, kind){
+  if(sheetsConfig.url && serverVersion < 4){
+    showToast('Fitur edit butuh Apps Script versi baru — perbarui & deploy ulang dulu');
+    return;
+  }
   const t = findTx(id, kind);
   if(!t){ showToast('Transaksi tidak ditemukan — mungkin sudah dihapus'); return; }
   editing = { id: t.id, kind };
