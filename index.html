@@ -136,6 +136,18 @@
   .cal-detail-date{font-size:13.5px;color:var(--text);font-weight:600;}
   .cal-detail-sum{font-size:13px;display:flex;gap:10px;}
 
+  /* Sembunyikan saldo (tombol mata) */
+  .hero-label-row{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  .eye-btn{background:none;border:1px solid var(--border);color:var(--text-dim);border-radius:var(--radius-sm);padding:6px 9px;line-height:0;}
+  .eye-btn svg{width:20px;height:20px;}
+  .eye-btn:hover{background:var(--surface-2);color:var(--text);}
+  .eye-btn .eye-off, body.hide-money .eye-btn .eye-on{display:none;}
+  body.hide-money .eye-btn .eye-off{display:inline;}
+  body.hide-money :is(#heroBalance,#statIncome,#statRatio,#ovIncome,#ovRatio,.secret,.tx-amt.in){font-size:0 !important;}
+  body.hide-money :is(#heroBalance,#statIncome,#statRatio,#ovIncome,#ovRatio,.secret,.tx-amt.in)::after{content:'••••••';font-size:15px;letter-spacing:2px;}
+  body.hide-money #heroBalance::after{font-size:36px;}
+  body.hide-money #heroSpark{visibility:hidden;}
+
   /* Transaction list */
   .tx-list{display:flex;flex-direction:column;}
   .tx-item{display:grid;grid-template-columns:64px 1fr auto auto;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--border);}
@@ -248,7 +260,13 @@
           <button type="button" id="refreshBtn" class="cal-nav-btn" title="Segarkan dari spreadsheet">⟳</button>
           <span class="sync-status" id="syncStatus"><span class="sync-dot off" id="syncDot"></span><span id="syncText">Belum terhubung</span></span>
         </div>
-        <div class="hero-label">Sisa siklus ini</div>
+        <div class="hero-label-row">
+          <div class="hero-label">Sisa siklus ini</div>
+          <button type="button" class="eye-btn" id="eyeBtn" aria-pressed="false" aria-label="Sembunyikan saldo" title="Sembunyikan / tampilkan saldo">
+            <svg class="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></svg>
+          </button>
+        </div>
         <div class="hero-number" id="heroBalance">Rp 0</div>
         <div class="hero-context" id="heroContext">memuat data…</div>
         <svg class="hero-spark" id="heroSpark" viewBox="0 0 400 64" preserveAspectRatio="none"></svg>
@@ -951,9 +969,9 @@ function updateTrendDetail(data){
   const ratio = d.totalInc > 0 ? Math.round((d.balance/d.totalInc)*100) : 0;
   box.innerHTML =
     '<b>'+cycleLabel(d.ck)+'</b><br>' +
-    'Pemasukan: <b style="color:var(--gold)">'+formatRupiah(d.totalInc)+'</b> &nbsp;·&nbsp; ' +
+    'Pemasukan: <b class="secret" style="color:var(--gold)">'+formatRupiah(d.totalInc)+'</b> &nbsp;·&nbsp; ' +
     'Pengeluaran: <b style="color:var(--rust)">'+formatRupiah(d.totalExp)+'</b> &nbsp;·&nbsp; ' +
-    'Sisa: <b style="color:'+(d.balance>=0?'var(--sage)':'var(--rust)')+'">'+formatRupiah(d.balance)+'</b> ('+ratio+'%)';
+    'Sisa: <b class="secret" style="color:'+(d.balance>=0?'var(--sage)':'var(--rust)')+'">'+formatRupiah(d.balance)+'</b> (<span class="secret">'+ratio+'%</span>)';
 }
 
 // ---- Calendar ----
@@ -1041,7 +1059,7 @@ function renderCalendarDetail(){
   let html = '<div class="cal-detail-head">' +
     '<span class="cal-detail-date">'+d+' '+MONTH_NAMES_FULL[Number(m)-1]+' '+y+'</span>' +
     '<span class="cal-detail-sum">' +
-      (totalInc>0 ? '<span style="color:var(--gold)">+ '+formatRupiah(totalInc)+'</span> ' : '') +
+      (totalInc>0 ? '<span class="secret" style="color:var(--gold)">+ '+formatRupiah(totalInc)+'</span> ' : '') +
       (totalExp>0 ? '<span style="color:var(--rust)">− '+formatRupiah(totalExp)+'</span>' : '') +
     '</span></div>';
 
@@ -1521,6 +1539,25 @@ async function onSubmitEdit(e){
   refreshFromSheetSoon();
 }
 
+// ---- Tombol mata: sembunyikan saldo, pemasukan, rasio nabung ----
+const HIDE_KEY = 'bukukas-hide-money';
+function applyHideMoney(hide){
+  document.body.classList.toggle('hide-money', hide);
+  const btn = document.getElementById('eyeBtn');
+  btn.setAttribute('aria-pressed', String(hide));
+  btn.setAttribute('aria-label', hide ? 'Tampilkan saldo' : 'Sembunyikan saldo');
+}
+function setupHideMoney(){
+  let hide = false;
+  try{ hide = localStorage.getItem(HIDE_KEY) === '1'; }catch(e){}
+  applyHideMoney(hide);
+  document.getElementById('eyeBtn').addEventListener('click', ()=>{
+    const next = !document.body.classList.contains('hide-money');
+    applyHideMoney(next);
+    try{ localStorage.setItem(HIDE_KEY, next ? '1' : '0'); }catch(e){}
+  });
+}
+
 function setupEditModal(){
   document.getElementById('editForm').addEventListener('submit', onSubmitEdit);
   document.getElementById('editCancel').addEventListener('click', closeEditModal);
@@ -1555,6 +1592,7 @@ function renderJustAdded(){
   setupForm();
   setupSheetSettings();
   setupEditModal();
+  setupHideMoney();
   setMode('in');
   await loadSheetsConfig();
   await loadData();
