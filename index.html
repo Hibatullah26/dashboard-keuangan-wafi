@@ -148,6 +148,17 @@
   body.hide-money #heroBalance::after{font-size:36px;}
   body.hide-money #heroSpark{visibility:hidden;}
 
+  /* Riwayat pemasukan / pengeluaran */
+  .stat-row.clickable{cursor:pointer;width:100%;-webkit-tap-highlight-color:transparent;}
+  .stat-row.clickable:hover{background:var(--surface-hover);}
+  .stat-row.clickable .stat-name::after{content:'›';margin-left:8px;color:var(--text-faint);font-size:18px;line-height:1;}
+  .modal.history{max-width:560px;height:88vh;display:flex;flex-direction:column;overflow:hidden;padding:0;}
+  .history-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:16px 18px;border-bottom:1px solid var(--border);}
+  .history-head .modal-title{margin-bottom:2px;}
+  .history-sum{font-size:13px;color:var(--text-faint);}
+  .history-body{overflow-y:auto;padding:0 18px 18px;overscroll-behavior:contain;}
+  .history-group{display:flex;justify-content:space-between;gap:10px;padding:16px 0 6px;font-size:12.5px;color:var(--text-dim);font-weight:600;border-bottom:1px solid var(--border);}
+
   /* Transaction list */
   .tx-list{display:flex;flex-direction:column;}
   .tx-item{display:grid;grid-template-columns:64px 1fr auto auto;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--border);}
@@ -211,7 +222,7 @@
   .submit-btn:hover{filter:brightness(1.08);}
   .submit-btn:active{filter:brightness(0.95);}
 
-  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--surface-2);border:1px solid var(--border);color:var(--text);padding:12px 20px;border-radius:999px;font-size:13.5px;opacity:0;transition:all .25s ease;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.35);}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--surface-2);border:1px solid var(--border);color:var(--text);padding:12px 20px;border-radius:999px;font-size:13.5px;opacity:0;transition:all .25s ease;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:60;}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 
   /* Google Sheets bridge settings */
@@ -272,11 +283,11 @@
         <svg class="hero-spark" id="heroSpark" viewBox="0 0 400 64" preserveAspectRatio="none"></svg>
       </div>
       <div class="stat-stack">
-        <div class="stat-row">
+        <div class="stat-row clickable" data-history="in" role="button" tabindex="0" aria-label="Lihat semua riwayat pemasukan">
           <span class="stat-name"><span class="dot gold"></span>Pemasukan</span>
           <span class="stat-value" id="statIncome" style="color:var(--gold)">Rp 0</span>
         </div>
-        <div class="stat-row">
+        <div class="stat-row clickable" data-history="out" role="button" tabindex="0" aria-label="Lihat semua riwayat pengeluaran">
           <span class="stat-name"><span class="dot rust"></span>Pengeluaran</span>
           <span class="stat-value" id="statExpense" style="color:var(--rust)">Rp 0</span>
         </div>
@@ -418,6 +429,19 @@
 
 
 <div class="toast" id="toast"></div>
+
+<div class="modal-backdrop" id="historyModal" hidden>
+  <div class="modal history" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+    <div class="history-head">
+      <div>
+        <div class="modal-title" id="historyTitle"></div>
+        <div class="history-sum" id="historySum"></div>
+      </div>
+      <button type="button" class="mini-btn" id="historyClose">Tutup</button>
+    </div>
+    <div class="history-body" id="historyBody"></div>
+  </div>
+</div>
 
 <div class="modal-backdrop" id="editModal" hidden>
   <form class="modal" id="editForm">
@@ -1129,6 +1153,7 @@ function renderAll(){
   renderCalendar();
   renderRecentList();
   renderJustAdded();
+  renderHistory();
 }
 
 // ---------- Tabs ----------
@@ -1558,6 +1583,72 @@ function setupHideMoney(){
   });
 }
 
+// ---- Riwayat lengkap: semua pemasukan / semua pengeluaran ----
+let historyKind = null; // 'in' | 'out' | null (tertutup)
+
+function renderHistory(){
+  if(!historyKind) return;
+  const kind = historyKind;
+  const all = (kind === 'in' ? state.income : state.expenses)
+    .map(t=>({ ...t, kind }))
+    .sort((a,b)=> b.date.localeCompare(a.date) || String(b.id||'').localeCompare(String(a.id||'')));
+  const money = v => '<span' + (kind === 'in' ? ' class="secret"' : '') + '>' + formatRupiah(v) + '</span>';
+  const sum = list => list.reduce((s,t)=>s+Number(t.amount),0);
+
+  document.getElementById('historyTitle').textContent = kind === 'in' ? 'Riwayat pemasukan' : 'Riwayat pengeluaran';
+  document.getElementById('historySum').innerHTML = all.length + ' transaksi · total ' + money(sum(all));
+
+  const groups = new Map();
+  all.forEach(t=>{
+    const ck = cycleKeyFor(t.date);
+    if(!groups.has(ck)) groups.set(ck, []);
+    groups.get(ck).push(t);
+  });
+
+  const body = document.getElementById('historyBody');
+  const opened = new Set(Array.from(body.querySelectorAll('.tx-item.expanded [data-del]'), b=>b.getAttribute('data-del')));
+  body.innerHTML = all.length === 0
+    ? '<div class="tx-empty">Belum ada transaksi.</div>'
+    : Array.from(groups, ([ck, list]) =>
+        '<div class="history-group"><span>' + escapeHtml(cycleLabel(ck)) + '</span>' + money(sum(list)) + '</div>' +
+        '<div class="tx-list">' + list.map(t=>renderTxItem(t)).join('') + '</div>'
+      ).join('');
+  body.querySelectorAll('[data-del]').forEach(b=>{
+    if(opened.has(b.getAttribute('data-del'))) b.closest('.tx-item').classList.add('expanded');
+  });
+}
+
+function openHistory(kind){
+  historyKind = kind;
+  const body = document.getElementById('historyBody');
+  body.innerHTML = '';
+  renderHistory();
+  document.getElementById('historyModal').hidden = false;
+  body.scrollTop = 0;
+  document.body.style.overflow = 'hidden';
+}
+
+function closeHistory(){
+  historyKind = null;
+  document.getElementById('historyModal').hidden = true;
+  document.body.style.overflow = '';
+}
+
+function setupHistory(){
+  document.querySelectorAll('[data-history]').forEach(el=>{
+    const open = ()=> openHistory(el.getAttribute('data-history'));
+    el.addEventListener('click', open);
+    el.addEventListener('keydown', (e)=>{
+      if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); open(); }
+    });
+  });
+  document.getElementById('historyClose').addEventListener('click', closeHistory);
+  document.getElementById('historyModal').addEventListener('click', (e)=>{
+    if(e.target.id === 'historyModal') closeHistory();
+  });
+  document.addEventListener('keydown', (e)=>{ if(e.key === 'Escape' && historyKind && !editing) closeHistory(); });
+}
+
 function setupEditModal(){
   document.getElementById('editForm').addEventListener('submit', onSubmitEdit);
   document.getElementById('editCancel').addEventListener('click', closeEditModal);
@@ -1591,6 +1682,7 @@ function renderJustAdded(){
   setupTabs();
   setupForm();
   setupSheetSettings();
+  setupHistory();
   setupEditModal();
   setupHideMoney();
   setMode('in');
